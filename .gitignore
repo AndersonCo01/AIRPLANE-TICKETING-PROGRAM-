@@ -1,41 +1,280 @@
-# Prerequisites
-*.d
+#include <iostream>
+#include <string>
+#include <limits>
+//#include "airplane.h" //
+using namespace std;
 
-# Compiled Object files
-*.slo
-*.lo
-*.o
-*.obj
+const int ROWS = 5;
+const int COLS = 4;
 
-# Precompiled Headers
-*.gch
-*.pch
+// Function declaration below:
+void print_chart(string[ROWS][COLS]);
+bool parse_seat(string, int&, int&);
+int get_adjacent_col(int);
+bool find_pax_seat(string[ROWS][COLS], string, int&, int&);
+bool seat_matches_pref(int, string);
+void seat_next_pax(string[ROWS][COLS], string[][2], int&, int&);
+bool can_seat_next(string seats[ROWS][COLS], string pax[][2], int numPassengers, int nextIndex);
 
-# Linker files
-*.ilk
 
-# Debugger Files
-*.pdb
+/// Required Functions: PRINT THE AIRPLANE CHART///
+void print_chart(string seats[ROWS][COLS]){
+    for (int row = 0; row < ROWS; row++)
+    {
+        for (int col = 0; col < COLS; col++)
+        {
+            cout << seats[row][col];
+        }
+        cout << endl; // Add newline for proper chart formatting
+    }
+}
 
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
+bool parse_seat(string input, int &rowIndex, int &colIndex) {
+    
 
-# Fortran module files
-*.mod
-*.smod
+    if (input.empty())
+        return false;
 
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
+    char t = input[0];
+    if (!(t == 'P' || t == 'K' || t == 'C' || t == 'S'))
+        return false;
 
-# Executables
-*.exe
-*.out
-*.app
+    if (rowIndex < 0 || rowIndex >= ROWS || colIndex < 0 || colIndex >= COLS)
+        return false;
 
-# debug information files
-*.dwo
+    return true;
+}
+
+// 3
+int get_adjacent_col(int col){
+    if (col == 0)
+       return 1;
+    else if (col == 1)
+       return 0;
+    else if (col == 2)
+       return 3;
+    else if (col == 3)
+       return 2;
+    else
+       return -1; // Invalid column
+}
+
+// 4
+bool find_pax_seat(string seats[ROWS][COLS], string id, int &row, int &col) {
+      
+	  bool empty = false;
+	  
+	  bool validate = parse_seat(id, row, col); // validating input id, row and col index
+	  if (!validate)
+	  	  return false;
+	  
+       if  (seats[row][col] == "----") {
+             empty = true;
+       }   
+	   
+        if (id[0] == 'S' && empty){
+	   	return true;
+	   }
+	   
+	   // if id is not for a single check adjacent
+      int adjacent = get_adjacent_col(col);
+      string sitter = seats[row][adjacent]; 
+	                  
+      if (id[0] == 'P'){ // P1 seats when current and next empty
+                                                  
+           if (empty && sitter == "----") 
+                return true;
+            }
+										    	
+       else if (id[0] == 'K' && sitter[0] == 'P' && empty) {
+                    if(id[1] == sitter[1])					
+			return true;
+           }
+						
+       else if (id[0] == 'C' && id[2] == '1') {// C11 seats when current and next empty
+		if (empty && sitter == "----") 
+            return true;
+            }
+			
+		else if (id[0] == 'C' && id[2] == '2') { // C12 seats when current empty next to C11
+			if (empty && sitter.substr(0,2) == id.substr(0,2))
+				return true;
+                        }
+	
+  return false; 
+    
+}
+
+// SIMPLE HELPER: CHECK IF SEAT IS WINDOW OR AISLE
+// windows: col 0 and 3, aisles: col 1 and 2
+bool seat_matches_pref(int col, string pref) {
+    if (pref == "N") return true; // no preference
+    if (pref == "W") {
+        return (col == 0 || col == 3);
+    }
+    if (pref == "A") {
+        return (col == 1 || col == 2);
+    }
+    return false;
+}
+// forward declaration already above, now define the helper
+bool can_seat_next(string seats[ROWS][COLS], string pax[][2], int numPassengers,
+                   int nextIndex) {
+    if (nextIndex >= numPassengers)
+        return false; // nothing left to seat
+
+    string id   = pax[nextIndex][0];
+    string pref = pax[nextIndex][1];
+
+    for (int r = 0; r < ROWS; ++r) {
+        for (int c = 0; c < COLS; ++c) {
+            if (seats[r][c] != "----")
+                continue;               // occupied
+            if (!seat_matches_pref(c, pref))
+                continue;               // preference mismatch
+
+            int testR = r;
+            int testC = c;
+            if (find_pax_seat(seats, id, testR, testC))
+                return true;
+        }
+    }
+    return false;
+}
+
+void seat_next_pax(string seats[ROWS][COLS], string pax[][2], int numPassengers, int &nextIndex) {
+
+    if (nextIndex >= numPassengers) {
+        cout << "No more passengers.\n";
+        return;
+    }
+
+    string id   = pax[nextIndex][0];
+    string pref = pax[nextIndex][1];
+
+    cout << "\nSeating passenger " << id << " (pref " << pref << ")\n";
+
+    // search for a valid row/col combination using helper functions
+    int seatR = -1;
+    int seatC = -1;
+    for (int r = 0; r < ROWS && seatR == -1; r++) {
+        for (int c = 0; c < COLS && seatR == -1; c++) {
+            if (seats[r][c] != "----")
+                continue;                     // already occupied
+            if (!seat_matches_pref(c, pref))
+                continue;                     // preference mismatch
+
+            int testR = r;
+            int testC = c;
+            if (find_pax_seat(seats, id, testR, testC)) {
+                seatR = r;
+                seatC = c;
+            }
+        }
+    }
+
+    if (seatR == -1) {
+        // couldn't find a valid spot for this passenger
+        cout << "Invalid seat for " << id << "\n";
+        nextIndex++;
+        return;
+    }
+
+    // seat the passenger (and partner/kid if necessary)
+    seats[seatR][seatC] = id;
+    if (id[0] == 'P') {
+        // parent: next entry must be kid
+        int adj = get_adjacent_col(seatC);
+        if (adj != -1 && nextIndex + 1 < numPassengers) {
+            seats[seatR][adj] = pax[nextIndex + 1][0];
+            cout << "Parent " << id << " in row " << seatR + 1
+                 << " col " << seatC << ", kid "
+                 << pax[nextIndex + 1][0] << " in col " << adj << "\n";
+            nextIndex += 2;
+            return;
+        }
+        // should never get here because find_pax_seat guarantees adjacent empty
+    } else if (id[0] == 'C') {
+        bool isFirst = (id.back() == '1');
+        if (isFirst && nextIndex + 1 < numPassengers) {
+            int adj = get_adjacent_col(seatC);
+            seats[seatR][adj] = pax[nextIndex + 1][0];
+            cout << "Couple " << id << " and " << pax[nextIndex + 1][0]
+                 << " in row " << seatR + 1 << " cols " << seatC
+                 << " and " << adj << "\n";
+            nextIndex += 2;
+            return;
+        } else {
+            // partner should already be seated
+            cout << "Partner " << id << " should already be seated.\n";
+            nextIndex++;
+            return;
+        }
+    } else if (id[0] == 'S') {
+        cout << "Single " << id << " in row " << seatR + 1
+             << " col " << seatC << "\n";
+        nextIndex++;
+        return;
+    }
+
+    // default, should not happen
+    cout << "Unknown passenger type: " << id << "\n";
+    nextIndex++;
+}
+
+int main() {
+const int FIELDS = 2;
+
+// STARTER PASSENGERS (10)
+const int NUM_PAX = 10;
+string passengers[NUM_PAX][FIELDS] = {
+// Parent + Kid
+{"P1", "W"}, {"K1", "N"},
+// Couples
+{"C11", "W"}, {"C12", "A"},
+{"C21", "A"}, {"C22", "W"},
+// Singles
+{"S1", "A"},
+{"S2", "N"},
+{"S3", "W"},
+{"S4", "N"}
+};
+// create the plane
+string airplane[ROWS][COLS]; 
+// initialize all seats as empty
+
+for (int row = 0; row < ROWS; row++) {
+for (int col = 0; col < COLS; col++) {
+airplane[row][col] = "----";
+}
+}
+int next_index = 0;
+while (next_index < NUM_PAX) {
+cout << "Menu:\n";
+cout << "1. Show Seating Chart\n";
+cout << "2. Seat Next Passenger\n";
+cout << "Choice: ";
+int choice;
+cin >> choice;
+cin.ignore(numeric_limits<streamsize>::max(), '\n'); // allow getline later
+if (choice == 1) {
+print_chart(airplane);
+}
+else if (choice == 2) {
+            // verify we actually have a valid spot for the next passenger
+            if (can_seat_next(airplane, passengers, NUM_PAX, next_index)) {
+                seat_next_pax(airplane, passengers, NUM_PAX, next_index);
+            } else {
+                cout << "Invalid seat for " << passengers[next_index][0]
+                     << ", skipping.\n";
+                next_index++;
+            }
+}
+else {
+cout << "Invalid menu choice.\n";
+}
+}
+cout << "All passengers seated.\n";
+print_chart(airplane);
+return 0;
+}
